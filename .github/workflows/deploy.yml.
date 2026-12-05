@@ -1,0 +1,48 @@
+name: Deploy site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch chess.js and Stockfish
+        run: |
+          set -e
+          mkdir -p dist/vendor dist/engine
+          npm init -y >/dev/null
+          npm install chess.js stockfish
+          cp node_modules/chess.js/dist/esm/chess.js dist/vendor/chess.js
+          JS=$(find node_modules/stockfish -name '*lite-single*.js' | head -n 1)
+          WASM=$(find node_modules/stockfish -name '*lite-single*.wasm' | head -n 1)
+          test -n "$JS" && test -n "$WASM"
+          cp "$JS" "$WASM" dist/engine/
+          echo "{\"js\":\"$(basename $JS)\",\"wasm\":\"$(basename $WASM)\"}" > dist/engine/manifest.json
+          ls -la dist/engine dist/vendor
+      - name: Copy app files
+        run: cp index.html app.js core.js lessons.js sw.js manifest.json icon-192.png icon-512.png dist/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
