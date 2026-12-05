@@ -6,7 +6,8 @@ const { esc } = C;
 const $ = s => document.querySelector(s);
 
 /* ================= settings (stored on this phone only) ================= */
-const DEF = { names: '', depth: 12, hash: 16, workerUrl: '', token: '', arrowN: 3 };
+const BUILD = '4';
+const DEF = { names: '', depth: 12, hash: 16, workerUrl: '', token: '', arrowN: 3, theme: 'light' };
 const set = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cc_set') || '{}'));
 const saveSet = () => localStorage.setItem('cc_set', JSON.stringify(set));
 
@@ -162,14 +163,17 @@ VIEWS.board = () => {
   if (!S.cur) return '<div class="card">No game open. Pick one in <a href="#library">Games</a> or use the Free board on Home.</div>';
   const T = (k, l) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${l}</button>`;
   return `<div class="fz"><div class="fzl">
-  <div id="bhdr" class="card sm"></div>
-  <div id="ptop" class="plr top"></div>
-  <div class="brow"><div class="evv"><div id="evfill"></div></div><div class="bwrap"><div id="bd" class="board"></div><svg id="arrows" class="arrows" viewBox="0 0 8 8"></svg></div></div>
-  <div id="pbot" class="plr bot"></div>
+  <div id="bhdr" class="gh"></div>
+  <div id="ptop" class="plr"></div>
+  <div class="brow"><div class="evv"><div id="evfill"></div></div>
+   <div class="frame"><div class="bwrap" style="position:relative;width:var(--bs,340px);height:var(--bs,340px)"><div id="bd" class="board" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;height:100%"></div><svg id="arrows" viewBox="0 0 8 8" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3"></svg></div>
+   <div class="ranks" id="ranks"></div><div class="files" id="files"></div><i class="knob w bot" id="knob"></i></div></div>
+  <div id="pbot" class="plr"></div>
+  <div class="ctl"><button data-act="first" aria-label="Start">⏮</button><button data-act="prev" aria-label="Back">◀</button><button data-act="next" aria-label="Forward">▶</button><button data-act="last" aria-label="End">⏭</button><button data-act="flip" aria-label="Flip board">⇅</button><button id="barrow" data-act="arrows" aria-label="Arrows">➚</button><button id="beng" data-act="eng" aria-label="Engine">⚙</button></div>
+  <div id="cap" class="cap"></div>
   <div id="exban"></div>
-  <div class="tb"><button data-act="first">⏮</button><button data-act="prev">◀</button><button data-act="next">▶</button><button data-act="last">⏭</button><button data-act="flip" title="Flip">⇅</button><button id="barrow" data-act="arrows" title="Arrows">➚</button><button id="beng" data-act="eng" title="Engine">⚙</button></div>
   </div><div class="fzr">
-  <div class="panel"><div class="ph"><span class="grow" id="engt">Engine</span><span class="evn" id="evtxt">-</span><button data-act="eng" id="engbtn">Analyze</button></div><div id="lines"></div><div id="legend" class="sm mut"></div></div>
+  <div class="panel"><div class="ph"><span class="grow" id="engt">Engine</span><span class="evn" id="evtxt">-</span><button data-act="eng" id="engbtn">Analyze</button></div><div id="lines"></div><div id="legend" class="sm mut" style="margin-top:8px"></div></div>
   <div class="tabs">${T('notation', 'Notation')}${T('explain', 'Explain')}${T('graph', 'Profile')}${T('facts', 'Facts')}</div>
   <div id="tabc" class="panel tabc"></div></div></div>`;
 };
@@ -243,6 +247,7 @@ VIEWS.lessons = () => {
 };
 
 VIEWS.settings = () => `
+  <div class="card"><h3>Appearance</h3><label>Theme <select id="s-theme"><option value="light" ${set.theme !== 'dark' ? 'selected' : ''}>Light (ChessBase style)</option><option value="dark" ${set.theme === 'dark' ? 'selected' : ''}>Dark</option></select></label><p class="sm mut">Build ${BUILD}</p></div>
   <div class="card"><h3>Who are you?</h3><p class="sm mut">Your usernames exactly as they appear in the PGN (comma-separated). Used to know which side is yours.</p>
     <input id="s-names" type="text" value="${esc(set.names)}" autocapitalize="off" placeholder="e.g. MyLichessName, MyChessComName"></div>
   <div class="card"><h3>Engine</h3>
@@ -285,13 +290,13 @@ function arrowSvg(list) {
   let out = '';
   for (const a of list) {
     const [x1, y1] = sqXY(a.u.slice(0, 2)), [x2, y2] = sqXY(a.u.slice(2, 4)); const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy); if (!L) continue;
-    const ux = dx / L, uy = dy / L, px = -uy, py = ux, hl = .42 * a.k + .1, hw = .27 * a.k, sw = .17 * a.k;
+    const ux = dx / L, uy = dy / L, px = -uy, py = ux, hl = .5 * a.k + .06, hw = .3 * a.k, sw = .2 * a.k;
     const tx = x2 - ux * .08, ty = y2 - uy * .08, bx = tx - ux * hl, by = ty - uy * hl;
     out += `<g opacity="${a.op}" fill="${a.c}" stroke="${a.c}"><line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke-width="${sw}" stroke-linecap="round"/><polygon stroke-width="0" points="${tx},${ty} ${bx + px * hw},${by + py * hw} ${bx - px * hw},${by - py * hw}"/></g>`;
   }
   return out;
 }
-const ACOL = ['#3fb950', '#3d9be9', '#f0b429'], AK = [1, .82, .66], AOP = [.9, .75, .65];
+const ACOL = ['#d64545', '#e8913a', '#4a8fc7'], AK = [1, .82, .66], AOP = [.78, .72, .66], APLAYED = '#7b4fc4';
 
 function plrHtml(g, d, color, ply, fen) {
   const nm = g.headers[color === 'w' ? 'White' : 'Black'] || (color === 'w' ? 'White' : 'Black'), elo = g.headers[color === 'w' ? 'WhiteElo' : 'BlackElo'];
@@ -345,9 +350,9 @@ function updateBoard() {
   let lm = null; if (S.explore) lm = S.exLast; else if (S.ply > 0 && d.moves[S.ply - 1]) lm = { from: d.moves[S.ply - 1].from, to: d.moves[S.ply - 1].to };
   const tg = S.sel ? legalTargets(fen, S.sel) : [];
   // header
-  const mc = g.id !== 'free' && !g.myColor ? `<div class="row">I played: <button class="btn sm" data-act="setcolor" data-c="w">White</button><button class="btn sm" data-act="setcolor" data-c="b">Black</button></div>` : '';
-  const jb = S.job || g.id === 'free' ? '' : `<button class="btn sm pri" data-act="an-one">${fullAnalysed(g) ? 'Re-analyze' : (g.analysis ? 'Continue analysis' : 'Analyze game')}</button>`;
-  $('#bhdr').innerHTML = g.id === 'free' ? '<b>Free analysis board</b> <span class="mut">tap a piece, then a square</span>' : `<div class="row between" style="margin:0"><span><b>${title(g)}</b> <span class="mut">${esc(g.headers.Result || '')} ${esc((g.headers.Date || '').replace(/\?/g, ''))}</span></span>${jb}</div>${mc}`;
+  const mc = g.id !== 'free' && !g.myColor ? `<div class="row" style="justify-content:center">I played: <button class="btn sm" data-act="setcolor" data-c="w">White</button><button class="btn sm" data-act="setcolor" data-c="b">Black</button></div>` : '';
+  const jb = S.job || g.id === 'free' ? '' : `<div class="row" style="justify-content:center"><button class="btn sm pri" data-act="an-one">${fullAnalysed(g) ? 'Re-analyze game' : (g.analysis ? 'Continue analysis' : 'Analyze game with engine')}</button></div>`;
+  $('#bhdr').innerHTML = g.id === 'free' ? '<div class="gt">Free analysis board</div><div class="gs">tap a piece, then a square</div>' : `<div class="gt">${title(g)}</div><div class="gs">${esc(g.headers.Result || '')} · ${esc((g.headers.Date || '').replace(/\?/g, ''))} · ${esc(d.opening)}</div>${jb}${mc}`;
   // players, eval bar
   const top = S.flip ? 'w' : 'b', bot = S.flip ? 'b' : 'w';
   $('#ptop').innerHTML = plrHtml(g, d, top, S.ply, fen); $('#pbot').innerHTML = plrHtml(g, d, bot, S.ply, fen);
@@ -361,16 +366,22 @@ function updateBoard() {
     const dark = (ff + (8 - rr)) % 2 === 1; const ch = pl[sq];
     let cl = 'sq ' + (dark ? 'dk' : 'lt'); if (lm && (lm.from === sq || lm.to === sq)) cl += ' lm'; if (S.sel === sq) cl += ' sel'; if (tg.includes(sq)) cl += ' tg';
     const piece = ch ? `<i class="p ${ch === ch.toUpperCase() ? 'w' : 'b'}">${GL[ch.toLowerCase()]}\uFE0E</i>` : '';
-    html += `<div class="${cl}" data-sq="${sq}">${c === 0 ? `<s class="rk">${8 - rr}</s>` : ''}${r === 7 ? `<s class="fl">${'abcdefgh'[ff]}</s>` : ''}${piece}</div>`;
+    html += `<div class="${cl}" data-sq="${sq}">${piece}</div>`;
   }
   $('#bd').innerHTML = html;
+  let rk = '', fl = ''; for (let i = 0; i < 8; i++) { rk += `<span>${S.flip ? i + 1 : 8 - i}</span>`; fl += `<span>${'abcdefgh'[S.flip ? 7 - i : i]}</span>`; }
+  $('#ranks').innerHTML = rk; $('#files').innerHTML = fl;
+  const wtm = fen.split(' ')[1] === 'w'; $('#knob').className = 'knob ' + (wtm ? 'w' : 'b') + ' ' + ((wtm === !S.flip) ? 'bot' : 'top');
+  // caption under the board (like the reference): current move + verdict
+  const cm = !S.explore && S.ply > 0 ? d.moves[S.ply - 1] : null;
+  $('#cap').innerHTML = S.explore ? 'You are trying your own moves. Press ◀ to take back, or "Back to game".' : cm ? `${Math.ceil(S.ply / 2)}${cm.color === 'w' ? '.' : '…'} ${esc(figLine(cm.san))}${cm.cls ? ' - ' + C.CLS_LABEL[cm.cls] : ''}${ev ? ' · eval ' + C.fmtEval(ev) : ''}` : (g.id === 'free' ? 'Tap a piece, then a square, to play a move.' : 'Start position. Press ▶ to play through the game.');
   // ARROWS: engine candidate moves (+ the move actually played, in red, if it was an error)
   const ar = [];
   if (S.arrows) {
     const N = Math.max(1, Math.min(3, +set.arrowN || 3));
     lines.slice(0, N).forEach((l, i) => { if (l.pv && l.pv[0]) ar.push({ u: l.pv[0], c: ACOL[i], k: AK[i], op: AOP[i] }); });
     const nx = !S.explore && d.moves[S.ply];
-    if (nx && ['inaccuracy', 'mistake', 'blunder'].includes(nx.cls)) ar.unshift({ u: nx.uci, c: '#ef5b5b', k: .9, op: .85 });
+    if (nx && ['inaccuracy', 'mistake', 'blunder'].includes(nx.cls)) ar.unshift({ u: nx.uci, c: APLAYED, k: .9, op: .8 });
   }
   $('#arrows').innerHTML = arrowSvg(ar);
   $('#barrow').classList.toggle('on', S.arrows); $('#beng').classList.toggle('on', S.auto || !!(S.live && S.live.running));
@@ -378,8 +389,8 @@ function updateBoard() {
   const running = S.live && S.live.running; const dep = lines[0] && lines[0].depth ? lines[0].depth : (a && g.analysis ? g.analysis.depth : 0);
   $('#engt').textContent = 'Stockfish' + (ENG.idName ? ' ' + ENG.idName.replace(/^Stockfish\s*/i, '').split(' ')[0] : '') + (running ? ' · thinking…' : '');
   const eb = $('#engbtn'); eb.textContent = running ? 'Stop' : (live ? 'Re-analyze' : 'Analyze'); eb.disabled = !!S.job;
-  $('#lines').innerHTML = lines.map((l, i) => `<div class="el"><i class="sw" style="background:${ACOL[i]}"></i><b class="ev" style="color:${C.cpEq(l) >= 0 ? '#e9edf2' : '#9db0cc'}">${C.fmtEval(l)}</b><span class="dp">d${l.depth || dep}</span><span class="ln">${esc(figLine(C.fmtLine(fen, l.pv, 8)))}</span></div>`).join('') || '<p class="sm mut">No engine lines yet. Tap Analyze (or analyze the whole game in the Games list).</p>';
-  $('#legend').innerHTML = S.arrows ? '<span style="color:#3fb950">■</span> best <span style="color:#3d9be9">■</span> 2nd <span style="color:#f0b429">■</span> 3rd <span style="color:#ef5b5b">■</span> the move you actually played (if it was an error)' : 'Arrows are off (➚ button).';
+  $('#lines').innerHTML = lines.map((l, i) => `<div class="el"><i class="sw" style="background:${ACOL[i]}"></i><b class="ev">${C.fmtEval(l)}</b><span class="dp">d${l.depth || dep}</span><span class="ln">${esc(figLine(C.fmtLine(fen, l.pv, 8)))}</span></div>`).join('') || '<p class="sm mut">No engine lines yet. Tap Analyze (or analyze the whole game in the Games list).</p>';
+  $('#legend').innerHTML = S.arrows ? '<span style="color:#d64545">■</span> engine best <span style="color:#e8913a">■</span> 2nd <span style="color:#4a8fc7">■</span> 3rd <span style="color:#7b4fc4">■</span> the move you played (if it was an error)' : 'Arrows are off (➚ button).';
   $('#exban').innerHTML = S.explore ? `<div class="ex">Side line: ${esc(figLine(S.exSans.join(' ')))} <button class="btn sm" data-act="back">Back to game</button></div>` : '';
   // tabs
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
@@ -529,7 +540,7 @@ const ACT = {
   arrows() { S.arrows = !S.arrows; updateBoard(); }, tab(d) { S.tab = d.t; updateBoard(); }, better() { setPly(S.ply - 1); }, ai: aiExplain,
   setcolor(d) { S.cur.myColor = d.c; DB.put(S.cur); S.ver++; updateBoard(); toast('Saved'); },
   save() {
-    set.names = $('#s-names').value.trim(); set.depth = +$('#s-depth').value; set.hash = +$('#s-hash').value; set.arrowN = +$('#s-arrows').value; set.workerUrl = $('#s-url').value.trim(); set.token = $('#s-token').value; saveSet();
+    set.names = $('#s-names').value.trim(); set.depth = +$('#s-depth').value; set.hash = +$('#s-hash').value; set.arrowN = +$('#s-arrows').value; set.theme = $('#s-theme').value; document.documentElement.dataset.theme = set.theme; set.workerUrl = $('#s-url').value.trim(); set.token = $('#s-token').value; saveSet();
     const names = set.names.toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
     for (const g of S.games) if (!g.myColor) { const w = (g.headers.White || '').toLowerCase(), b = (g.headers.Black || '').toLowerCase(); if (names.includes(w)) g.myColor = 'w'; else if (names.includes(b)) g.myColor = 'b'; if (g.myColor) DB.put(g); }
     S.ver++; toast('Settings saved');
@@ -573,6 +584,7 @@ const net = () => $('#net').className = navigator.onLine ? 'dot on' : 'dot'; win
 
 (async function boot() {
   net();
+  if (document.documentElement.dataset.build !== BUILD) { const bn = $('#bn'); bn.textContent = 'Your index.html and app.js are from different versions. Upload both files again to GitHub, then reopen the app.'; bn.classList.remove('hide'); }
   try { await DB.open(); S.games = await DB.all(); S.gmap = Object.fromEntries(S.games.map(g => [g.id, g])); } catch (e) { toast('Storage unavailable: ' + e.message); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
   route();
