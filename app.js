@@ -161,16 +161,17 @@ VIEWS.library = () => {
 VIEWS.board = () => {
   if (!S.cur) return '<div class="card">No game open. Pick one in <a href="#library">Games</a> or use the Free board on Home.</div>';
   const T = (k, l) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${l}</button>`;
-  return `<div class="fz">
+  return `<div class="fz"><div class="fzl">
   <div id="bhdr" class="card sm"></div>
   <div id="ptop" class="plr top"></div>
   <div class="brow"><div class="evv"><div id="evfill"></div></div><div class="bwrap"><div id="bd" class="board"></div><svg id="arrows" class="arrows" viewBox="0 0 8 8"></svg></div></div>
   <div id="pbot" class="plr bot"></div>
   <div id="exban"></div>
   <div class="tb"><button data-act="first">⏮</button><button data-act="prev">◀</button><button data-act="next">▶</button><button data-act="last">⏭</button><button data-act="flip" title="Flip">⇅</button><button id="barrow" data-act="arrows" title="Arrows">➚</button><button id="beng" data-act="eng" title="Engine">⚙</button></div>
+  </div><div class="fzr">
   <div class="panel"><div class="ph"><span class="grow" id="engt">Engine</span><span class="evn" id="evtxt">-</span><button data-act="eng" id="engbtn">Analyze</button></div><div id="lines"></div><div id="legend" class="sm mut"></div></div>
   <div class="tabs">${T('notation', 'Notation')}${T('explain', 'Explain')}${T('graph', 'Profile')}${T('facts', 'Facts')}</div>
-  <div id="tabc" class="panel tabc"></div></div>`;
+  <div id="tabc" class="panel tabc"></div></div></div>`;
 };
 POST.board = () => updateBoard();
 
@@ -565,7 +566,7 @@ function route() {
 }
 function render() {
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === S.view));
-  $('#view').innerHTML = VIEWS[S.view](); if (POST[S.view]) POST[S.view](); window.scrollTo(0, 0);
+  $('#view').className = 'v-' + S.view; $('#view').innerHTML = VIEWS[S.view](); if (POST[S.view]) POST[S.view](); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 const net = () => $('#net').className = navigator.onLine ? 'dot on' : 'dot'; window.addEventListener('online', net); window.addEventListener('offline', net);

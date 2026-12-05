@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline.
-const V = 'cc-v2';
+const V = 'cc-v3';
 const SHELL = ['./', 'index.html', 'app.js', 'core.js', 'lessons.js', 'manifest.json', 'vendor/chess.js', 'engine/manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
