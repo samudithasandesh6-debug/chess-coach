@@ -6,7 +6,7 @@ const { esc } = C;
 const $ = s => document.querySelector(s);
 
 /* ================= settings (stored on this phone only) ================= */
-const DEF = { names: '', depth: 12, hash: 16, workerUrl: '', token: '' };
+const DEF = { names: '', depth: 12, hash: 16, workerUrl: '', token: '', arrowN: 3 };
 const set = Object.assign({}, DEF, JSON.parse(localStorage.getItem('cc_set') || '{}'));
 const saveSet = () => localStorage.setItem('cc_set', JSON.stringify(set));
 
@@ -60,8 +60,10 @@ class Engine {
     return this.initP;
   }
   run(fen, opt) { const p = this.queue.then(() => this._run(fen, opt)); this.queue = p.catch(() => { }); return p; }
-  async _run(fen, { depth = 12, multipv = 3, onInfo } = {}) {
+  async _run(fen, { depth = 12, multipv = 3, onInfo, cancel } = {}) {
+    if (cancel && cancel()) return [];
     await this.init();
+    if (cancel && cancel()) return [];
     return new Promise(res => {
       const best = {}; const stm = fen.split(' ')[1] === 'w' ? 1 : -1;
       const sorted = () => Object.keys(best).sort((a, b) => a - b).map(k => best[k]);
@@ -85,8 +87,8 @@ class Engine {
 const ENG = new Engine();
 
 /* ================= state ================= */
-const S = { games: [], gmap: {}, view: 'home', cur: null, ply: 0, flip: false, explore: null, exSans: [], exLast: null, sel: null, live: null, job: null, ver: 0, profVer: -1, profile: null, aiBusy: false, aiErr: '', imp: '' };
-const FREE = { id: 'free', headers: { White: 'Free board', Black: '' }, sans: [], clocks: null, startFen: null, myColor: null, analysis: null, ai: {} };
+const S = { games: [], gmap: {}, view: 'home', cur: null, ply: 0, flip: false, explore: null, exSans: [], exLast: null, sel: null, live: null, job: null, ver: 0, profVer: -1, profile: null, aiBusy: false, aiErr: '', imp: '', tab: 'notation', arrows: true, auto: false, liveTok: 0 };
+const FREE = { id: 'free', headers: { White: 'White', Black: 'Black' }, sans: [], clocks: null, startFen: null, myColor: null, analysis: null, ai: {} };
 const title = g => esc(g.headers.White || '?') + ' vs ' + esc(g.headers.Black || '?');
 const profile = () => { if (S.profVer !== S.ver) { S.profile = C.buildProfile(S.games); S.profVer = S.ver; } return S.profile; };
 const fullAnalysed = g => g.analysis && g.analysis.plies.length > 0 && g.analysis.plies.every(Boolean);
@@ -158,17 +160,17 @@ VIEWS.library = () => {
 
 VIEWS.board = () => {
   if (!S.cur) return '<div class="card">No game open. Pick one in <a href="#library">Games</a> or use the Free board on Home.</div>';
-  return `
+  const T = (k, l) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${l}</button>`;
+  return `<div class="fz">
   <div id="bhdr" class="card sm"></div>
-  <div class="evrow"><div class="evbar"><div id="evfill"></div></div><span id="evtxt">-</span></div>
-  <div id="bd" class="board"></div>
-  <div class="ctrl"><button data-act="first">⏮</button><button data-act="prev">◀</button><button data-act="next">▶</button><button data-act="last">⏭</button><button data-act="flip">⇅</button></div>
-  <div class="ctrl two"><button data-act="mprev">◀ prev mistake</button><button data-act="mnext">next mistake ▶</button></div>
-  <svg id="graph" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
-  <div id="expl" class="card"></div>
-  <div id="lines" class="card"></div>
-  <div id="mlist" class="card moves"></div>
-  <div id="facts" class="card sm"></div>`;
+  <div id="ptop" class="plr top"></div>
+  <div class="brow"><div class="evv"><div id="evfill"></div></div><div class="bwrap"><div id="bd" class="board"></div><svg id="arrows" class="arrows" viewBox="0 0 8 8"></svg></div></div>
+  <div id="pbot" class="plr bot"></div>
+  <div id="exban"></div>
+  <div class="tb"><button data-act="first">⏮</button><button data-act="prev">◀</button><button data-act="next">▶</button><button data-act="last">⏭</button><button data-act="flip" title="Flip">⇅</button><button id="barrow" data-act="arrows" title="Arrows">➚</button><button id="beng" data-act="eng" title="Engine">⚙</button></div>
+  <div class="panel"><div class="ph"><span class="grow" id="engt">Engine</span><span class="evn" id="evtxt">-</span><button data-act="eng" id="engbtn">Analyze</button></div><div id="lines"></div><div id="legend" class="sm mut"></div></div>
+  <div class="tabs">${T('notation', 'Notation')}${T('explain', 'Explain')}${T('graph', 'Profile')}${T('facts', 'Facts')}</div>
+  <div id="tabc" class="panel tabc"></div></div>`;
 };
 POST.board = () => updateBoard();
 
@@ -245,6 +247,7 @@ VIEWS.settings = () => `
   <div class="card"><h3>Engine</h3>
     <label>Analysis depth <select id="s-depth">${[10, 12, 14, 16].map(d => `<option ${+set.depth === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
     <label>Hash memory <select id="s-hash">${[8, 16, 32].map(d => `<option ${+set.hash === d ? 'selected' : ''}>${d}</option>`).join('')}</select> MB (applies after restarting the app)</label>
+    <label>Engine arrows on board <select id="s-arrows">${[1, 2, 3].map(d => `<option ${+set.arrowN === d ? 'selected' : ''}>${d}</option>`).join('')}</select> best moves</label>
     <p class="sm mut">Depth 12 ≈ a few seconds per position on a phone. Higher = slower and more accurate.</p>
     <button class="btn" data-act="test">Test the engine</button><p id="testres" class="sm"></p></div>
   <div class="card"><h3>AI explanations (optional)</h3>
@@ -267,90 +270,133 @@ let lastLive = 0;
 
 function legalTargets(fen, sq) { try { return new Chess(fen).moves({ square: sq, verbose: true }).map(m => m.to); } catch (e) { return []; } }
 
+const FIG = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
+const figLine = t => String(t).replace(/\b([KQRBN])(?=[a-h1-8x])/g, (m, c) => FIG[c] + '\uFE0E');
+const SYM = { inaccuracy: '?!', mistake: '?', blunder: '??' };
+const fmtClk = x => { x = Math.max(0, Math.round(x)); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), q = x % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(q).padStart(2, '0'); };
+function clockAt(g, d, color, ply) {
+  if (!g.clocks) return '';
+  for (let i = ply - 1; i >= 0; i--) if (d.moves[i].color === color && g.clocks[i] != null) return fmtClk(g.clocks[i]);
+  const m = /^(\d+)/.exec(g.headers.TimeControl || ''); return m ? fmtClk(+m[1]) : '';
+}
+function sqXY(sq) { const fi = 'abcdefgh'.indexOf(sq[0]), rk = +sq[1]; return [(S.flip ? 7 - fi : fi) + .5, (S.flip ? rk - 1 : 8 - rk) + .5]; }
+function arrowSvg(list) {
+  let out = '';
+  for (const a of list) {
+    const [x1, y1] = sqXY(a.u.slice(0, 2)), [x2, y2] = sqXY(a.u.slice(2, 4)); const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy); if (!L) continue;
+    const ux = dx / L, uy = dy / L, px = -uy, py = ux, hl = .42 * a.k + .1, hw = .27 * a.k, sw = .17 * a.k;
+    const tx = x2 - ux * .08, ty = y2 - uy * .08, bx = tx - ux * hl, by = ty - uy * hl;
+    out += `<g opacity="${a.op}" fill="${a.c}" stroke="${a.c}"><line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke-width="${sw}" stroke-linecap="round"/><polygon stroke-width="0" points="${tx},${ty} ${bx + px * hw},${by + py * hw} ${bx - px * hw},${by - py * hw}"/></g>`;
+  }
+  return out;
+}
+const ACOL = ['#3fb950', '#3d9be9', '#f0b429'], AK = [1, .82, .66], AOP = [.9, .75, .65];
+
+function plrHtml(g, d, color, ply, fen) {
+  const nm = g.headers[color === 'w' ? 'White' : 'Black'] || (color === 'w' ? 'White' : 'Black'), elo = g.headers[color === 'w' ? 'WhiteElo' : 'BlackElo'];
+  const turn = fen.split(' ')[1] === color; const ck = g.id === 'free' ? '' : clockAt(g, d, color, ply);
+  return `<span class="pc ${color}"></span><span class="nm"><b>${esc(nm)}</b>${elo && elo !== '?' ? ' <span class="mut">(' + esc(elo) + ')</span>' : ''}${g.myColor === color ? ' <span class="chip ok">you</span>' : ''}</span>${ck ? `<span class="clk ${turn ? 'act' : ''}">${ck}</span>` : ''}`;
+}
+function notationHtml(g, d) {
+  const n = d.moves.length, off = n && d.moves[0].color === 'b' ? 1 : 0;
+  const cell = i => { if (i < 0 || i >= n) return '<span></span>'; const m = d.moves[i]; const sy = SYM[m.cls];
+    return `<button class="mv ${i + 1 === S.ply && !S.explore ? 'cur' : ''} ${g.myColor === m.color ? 'mine' : ''}" data-act="ply" data-p="${i + 1}">${esc(figLine(m.san))}${sy ? `<em class="t-${m.cls}">${sy}</em>` : ''}</button>`; };
+  let rows = ''; for (let r = 0; r * 2 - off < n; r++) rows += `<span class="mn">${r + 1}.</span>${cell(r * 2 - off)}${cell(r * 2 - off + 1)}`;
+  return `<div class="row between sm"><span class="mut">${esc(d.opening)}</span><span><button class="btn sm" data-act="mprev">◀ mistake</button> <button class="btn sm" data-act="mnext">mistake ▶</button></span></div><div class="nl" id="nl" style="margin-top:6px">${rows || '<span class="sm" style="grid-column:1/4;padding:8px">No moves.</span>'}</div>`;
+}
+function explainHtml(g, d) {
+  if (S.explore) return `<b>Exploring a side line</b><p class="sm">${esc(figLine(S.exSans.join(' ')))}</p><button class="btn sm" data-act="back">Back to game</button>`;
+  if (S.ply === 0 || !d.moves[S.ply - 1]) return '<p class="sm mut">Step through the game with ▶, or tap a piece then a square to try your own move.</p>';
+  const m = d.moves[S.ply - 1], e = C.explain(g, S.ply);
+  let ex = `<div class="row between"><b>${Math.ceil(S.ply / 2)}${m.color === 'w' ? '.' : '…'} ${esc(figLine(m.san))}</b>${m.cls ? `<span class="badge c-${m.cls}">${C.CLS_LABEL[m.cls]}</span>` : ''}</div>`;
+  ex += e.lines.map(t => `<p class="sm">${esc(t)}</p>`).join('');
+  if (e.pv) ex += `<p class="sm mut">Engine line: ${esc(figLine(e.pv))}</p>`;
+  if (e.ok && ['inaccuracy', 'mistake', 'blunder'].includes(m.cls)) ex += `<button class="btn sm" data-act="better">Show the better move on the board</button>`;
+  if (e.ok) {
+    const ai = g.ai && g.ai[S.ply];
+    if (ai) ex += `<div class="ai"><b>AI explanation</b><p class="sm">${esc(ai).replace(/\n/g, '<br>')}</p></div>`;
+    else if (set.workerUrl) ex += `<p><button class="btn sm" data-act="ai" ${S.aiBusy ? 'disabled' : ''}>${S.aiBusy ? 'Asking AI…' : '✨ Explain with AI'}</button></p>` + (S.aiErr ? `<p class="sm bad">${esc(S.aiErr)}</p>` : '');
+    else ex += '<p class="sm mut">AI explanations are off (set a Worker URL in Settings). The text above is rule-based from engine data.</p>';
+  }
+  return ex;
+}
+function graphHtml(g, d) {
+  const A = g.analysis ? g.analysis.plies : [], n = d.fens.length, w = 300 / Math.max(n, 1); let bars = '';
+  A.forEach((x, i) => { if (!x) return; const wp = C.winPct(C.cpEq(x)), h = Math.abs(wp - 50) / 50 * 36, up = wp >= 50; bars += `<rect x="${(i * w).toFixed(2)}" y="${up ? 40 - h : 40}" width="${(w * .85).toFixed(2)}" height="${h.toFixed(2)}" fill="${up ? '#eef1f5' : '#5a6880'}"/>`; });
+  let h = `<svg id="graph" viewBox="0 0 300 80" preserveAspectRatio="none"><rect width="300" height="80" fill="#10151c"/>${bars}<line x1="0" y1="40" x2="300" y2="40" stroke="#3a4658" stroke-width=".6"/><rect x="${S.ply * w}" y="0" width="${Math.max(w, 1)}" height="80" fill="none" stroke="#ffb300" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  if (!g.analysis) return h + '<p class="sm mut">Analyze the game to see the evaluation profile (white bars = White better, grey = Black better). Tap to jump.</p>';
+  const row = c => { const ms = d.moves.filter(m => m.color === c && m.cls); if (!ms.length) return '<td>-</td><td>-</td><td>-</td><td>-</td>'; const k = x => ms.filter(m => m.cls === x).length; return `<td>${Math.round(ms.reduce((s2, m) => s2 + m.cpl, 0) / ms.length)}</td><td>${k('inaccuracy')}</td><td>${k('mistake')}</td><td>${k('blunder')}</td>`; };
+  return h + `<table><tr><th></th><th>avg loss</th><th>?!</th><th>?</th><th>??</th></tr><tr><td>White</td>${row('w')}</tr><tr><td>Black</td>${row('b')}</tr></table><p class="sm mut">Tap the profile to jump to a move.</p>`;
+}
+function factsHtml(fen) {
+  try {
+    const F = C.features(fen); const row = (k, f) => `<tr><td>${k}</td><td>${f(F.w)}</td><td>${f(F.b)}</td></tr>`;
+    return `<table><tr><th></th><th>White</th><th>Black</th></tr>${row('Material', x => x === F.w ? F.mat.w : F.mat.b)}${row('Bishop pair', x => x.bishopPair ? 'yes' : 'no')}${row('Doubled / isolated', x => x.doubled + ' / ' + x.isolated)}${row('Passed pawns', x => x.passed)}${row('Rooks open / semi', x => x.rookOpen + ' / ' + x.rookSemi)}${row('King', x => x.kingPos + ', shield ' + x.shield)}</table><p class="sm mut">Computed from the board position, not by AI.</p>`;
+  } catch (e) { return ''; }
+}
+
 function updateBoard() {
   if (S.view !== 'board' || !S.cur || !$('#bd')) return;
   const g = S.cur, d = C.derive(g), fen = curFen(), pl = placement(fen);
   const a = storedA(), live = S.live && S.live.fen === fen ? S.live : null;
-  const top = live && live.lines.length ? live.lines[0] : (a && a.lines && a.lines[0] ? a : a);
-  const bestU = live && live.lines.length ? live.lines[0].pv[0] : (a && a.lines && a.lines[0] ? a.lines[0].pv[0] : null);
+  const lines = live && live.lines.length ? live.lines : (a && a.lines && a.lines.length ? a.lines : []);
+  const bestU = lines[0] && lines[0].pv ? lines[0].pv[0] : null;
   let lm = null; if (S.explore) lm = S.exLast; else if (S.ply > 0 && d.moves[S.ply - 1]) lm = { from: d.moves[S.ply - 1].from, to: d.moves[S.ply - 1].to };
   const tg = S.sel ? legalTargets(fen, S.sel) : [];
   // header
   const mc = g.id !== 'free' && !g.myColor ? `<div class="row">I played: <button class="btn sm" data-act="setcolor" data-c="w">White</button><button class="btn sm" data-act="setcolor" data-c="b">Black</button></div>` : '';
-  const job = S.job ? '' : (g.id !== 'free' ? `<button class="btn sm pri" data-act="an-one">${fullAnalysed(g) ? 'Re-analyze' : (g.analysis ? 'Continue analysis' : 'Analyze game')}</button>` : '');
-  $('#bhdr').innerHTML = `<b>${title(g)}</b> <span class="mut">${esc(g.headers.Result || '')} ${esc((g.headers.Date || '').replace(/\?/g, ''))}</span>${mc}<div class="row">${job}</div>`;
-  // eval
-  const ev = a && !live ? a : (top && top.pv ? top : a);
-  const wp = ev ? C.winPct(C.cpEq(ev)) : 50;
-  $('#evfill').style.width = wp + '%'; $('#evtxt').textContent = ev ? C.fmtEval(ev) : '-';
-  // board
+  const jb = S.job || g.id === 'free' ? '' : `<button class="btn sm pri" data-act="an-one">${fullAnalysed(g) ? 'Re-analyze' : (g.analysis ? 'Continue analysis' : 'Analyze game')}</button>`;
+  $('#bhdr').innerHTML = g.id === 'free' ? '<b>Free analysis board</b> <span class="mut">tap a piece, then a square</span>' : `<div class="row between" style="margin:0"><span><b>${title(g)}</b> <span class="mut">${esc(g.headers.Result || '')} ${esc((g.headers.Date || '').replace(/\?/g, ''))}</span></span>${jb}</div>${mc}`;
+  // players, eval bar
+  const top = S.flip ? 'w' : 'b', bot = S.flip ? 'b' : 'w';
+  $('#ptop').innerHTML = plrHtml(g, d, top, S.ply, fen); $('#pbot').innerHTML = plrHtml(g, d, bot, S.ply, fen);
+  const ev = lines[0] && lines[0].pv ? lines[0] : a; const wp = ev ? C.winPct(C.cpEq(ev)) : 50;
+  const f = $('#evfill'); f.style.height = wp + '%'; f.style.top = S.flip ? '0' : 'auto'; f.style.bottom = S.flip ? 'auto' : '0';
+  const et = $('#evtxt'); et.textContent = ev ? C.fmtEval(ev) : '-';
+  // squares
   let html = '';
-  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
-    const rr = S.flip ? 7 - r : r, ff = S.flip ? 7 - f : f, sq = 'abcdefgh'[ff] + (8 - rr);
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const rr = S.flip ? 7 - r : r, ff = S.flip ? 7 - c : c, sq = 'abcdefgh'[ff] + (8 - rr);
     const dark = (ff + (8 - rr)) % 2 === 1; const ch = pl[sq];
-    let cl = 'sq ' + (dark ? 'dk' : 'lt');
-    if (lm && (lm.from === sq || lm.to === sq)) cl += ' lm';
-    if (bestU && (bestU.slice(0, 2) === sq || bestU.slice(2, 4) === sq)) cl += ' bm';
-    if (S.sel === sq) cl += ' sel'; if (tg.includes(sq)) cl += ' tg';
+    let cl = 'sq ' + (dark ? 'dk' : 'lt'); if (lm && (lm.from === sq || lm.to === sq)) cl += ' lm'; if (S.sel === sq) cl += ' sel'; if (tg.includes(sq)) cl += ' tg';
     const piece = ch ? `<i class="p ${ch === ch.toUpperCase() ? 'w' : 'b'}">${GL[ch.toLowerCase()]}\uFE0E</i>` : '';
-    const co = (f === 0 ? `<s class="rk">${8 - rr}</s>` : '') + (r === 7 ? `<s class="fl">${'abcdefgh'[ff]}</s>` : '');
-    html += `<div class="${cl}" data-sq="${sq}">${co}${piece}</div>`;
+    html += `<div class="${cl}" data-sq="${sq}">${c === 0 ? `<s class="rk">${8 - rr}</s>` : ''}${r === 7 ? `<s class="fl">${'abcdefgh'[ff]}</s>` : ''}${piece}</div>`;
   }
   $('#bd').innerHTML = html;
-  // graph
-  const A = g.analysis ? g.analysis.plies : [];
-  const n = d.fens.length; let pts = [];
-  A.forEach((x, i) => { if (x) pts.push([(n > 1 ? i / (n - 1) : 0) * 300, 60 - C.winPct(C.cpEq(x)) * 0.6]); });
-  const cx = (n > 1 ? S.ply / (n - 1) : 0) * 300;
-  $('#graph').innerHTML = `<rect width="300" height="60" fill="#1a212b"/><line x1="0" y1="30" x2="300" y2="30" stroke="#333c49" stroke-width=".5"/>` + (pts.length > 1 ? `<polyline points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="none" stroke="#4cc38a" stroke-width="1.4" vector-effect="non-scaling-stroke"/>` : '') + `<line x1="${cx}" y1="0" x2="${cx}" y2="60" stroke="#f5b942" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
-  // explanation
-  let ex = '';
-  if (S.explore) ex = `<b>Exploring a side line</b><p class="sm">${esc(S.exSans.join(' '))}</p><button class="btn sm" data-act="back">Back to game</button>`;
-  else if (S.ply > 0 && d.moves[S.ply - 1]) {
-    const m = d.moves[S.ply - 1], e = C.explain(g, S.ply);
-    ex = `<div class="row between"><b>${Math.ceil(S.ply / 2)}${m.color === 'w' ? '.' : '…'} ${esc(m.san)}</b>${m.cls ? `<span class="badge c-${m.cls}">${C.CLS_LABEL[m.cls]}</span>` : ''}</div>`;
-    ex += e.lines.map(t => `<p class="sm">${esc(t)}</p>`).join('');
-    if (e.pv) ex += `<p class="sm mut">Engine line: ${esc(e.pv)}</p>`;
-    if (e.ok) {
-      const ai = g.ai && g.ai[S.ply];
-      if (ai) ex += `<div class="ai"><b>AI explanation</b><p class="sm">${esc(ai).replace(/\n/g, '<br>')}</p></div>`;
-      else if (set.workerUrl) ex += `<button class="btn sm" data-act="ai" ${S.aiBusy ? 'disabled' : ''}>${S.aiBusy ? 'Asking AI…' : '✨ Explain with AI'}</button>` + (S.aiErr ? `<p class="sm bad">${esc(S.aiErr)}</p>` : '');
-      else ex += '<p class="sm mut">AI explanations are off (set a Worker URL in Settings). The text above is rule-based from engine data.</p>';
-    }
-  } else ex = `<p class="sm mut">${S.ply === 0 ? 'Start position. Use ▶ to step through, or tap a piece then a square to try your own move.' : ''}</p>`;
-  $('#expl').innerHTML = ex;
-  // engine lines
-  const lines = live && live.lines.length ? live.lines : (a && a.lines && a.lines.length ? a.lines : []);
-  let lh = '<div class="row between"><b>Engine lines</b>' + (S.live && S.live.running ? '<button class="btn sm" data-act="lstop">Stop</button>' : `<button class="btn sm" data-act="live" ${S.job ? 'disabled' : ''}>Analyze this position</button>`) + '</div>';
-  if (live && live.running) lh += `<p class="sm mut">Thinking… depth ${live.lines[0] ? live.lines[0].depth : 0}/18</p>`;
-  lh += lines.map(l => `<p class="sm"><b>${C.fmtEval(l)}</b> ${esc(C.fmtLine(fen, l.pv, 8))}</p>`).join('') || '<p class="sm mut">No analysis for this position yet.</p>';
-  if (a && !live && g.analysis) lh += `<p class="mut sm">Stored analysis, depth ${g.analysis.depth}.</p>`;
-  $('#lines').innerHTML = lh;
-  // move list
-  let ml = ''; d.moves.forEach((m, i) => {
-    if (m.color === 'w') ml += `<span class="mn">${Math.floor(i / 2) + 1}.</span>`; else if (i === 0) ml += `<span class="mn">1…</span>`;
-    const mine = g.myColor === m.color;
-    ml += `<button class="mv ${i + 1 === S.ply && !S.explore ? 'cur' : ''} ${mine ? 'mine' : ''}" data-act="ply" data-p="${i + 1}">${esc(m.san)}${m.cls && m.cls !== 'best' && m.cls !== 'good' ? `<u class="d c-${m.cls}"></u>` : ''}</button>`;
-  });
-  const box = $('#mlist'); box.innerHTML = ml || '<span class="mut sm">No moves.</span>';
-  const cur = box.querySelector('.cur'); if (cur) box.scrollTop = cur.offsetTop - box.clientHeight / 2;
-  // facts
-  try {
-    const F = C.features(fen); const row = (k, f) => `<tr><td>${k}</td><td>${f(F.w)}</td><td>${f(F.b)}</td></tr>`;
-    $('#facts').innerHTML = `<b>Position facts (from the board)</b><table><tr><th></th><th>White</th><th>Black</th></tr>${row('Material', x => x === F.w ? F.mat.w : F.mat.b)}${row('Bishop pair', x => x.bishopPair ? 'yes' : 'no')}${row('Doubled / isolated pawns', x => x.doubled + ' / ' + x.isolated)}${row('Passed pawns', x => x.passed)}${row('Rooks open / semi-open file', x => x.rookOpen + ' / ' + x.rookSemi)}${row('King', x => x.kingPos + ', shield ' + x.shield)}</table>`;
-  } catch (e) { $('#facts').innerHTML = ''; }
+  // ARROWS: engine candidate moves (+ the move actually played, in red, if it was an error)
+  const ar = [];
+  if (S.arrows) {
+    const N = Math.max(1, Math.min(3, +set.arrowN || 3));
+    lines.slice(0, N).forEach((l, i) => { if (l.pv && l.pv[0]) ar.push({ u: l.pv[0], c: ACOL[i], k: AK[i], op: AOP[i] }); });
+    const nx = !S.explore && d.moves[S.ply];
+    if (nx && ['inaccuracy', 'mistake', 'blunder'].includes(nx.cls)) ar.unshift({ u: nx.uci, c: '#ef5b5b', k: .9, op: .85 });
+  }
+  $('#arrows').innerHTML = arrowSvg(ar);
+  $('#barrow').classList.toggle('on', S.arrows); $('#beng').classList.toggle('on', S.auto || !!(S.live && S.live.running));
+  // engine panel
+  const running = S.live && S.live.running; const dep = lines[0] && lines[0].depth ? lines[0].depth : (a && g.analysis ? g.analysis.depth : 0);
+  $('#engt').textContent = 'Stockfish' + (ENG.idName ? ' ' + ENG.idName.replace(/^Stockfish\s*/i, '').split(' ')[0] : '') + (running ? ' · thinking…' : '');
+  const eb = $('#engbtn'); eb.textContent = running ? 'Stop' : (live ? 'Re-analyze' : 'Analyze'); eb.disabled = !!S.job;
+  $('#lines').innerHTML = lines.map((l, i) => `<div class="el"><i class="sw" style="background:${ACOL[i]}"></i><b class="ev" style="color:${C.cpEq(l) >= 0 ? '#e9edf2' : '#9db0cc'}">${C.fmtEval(l)}</b><span class="dp">d${l.depth || dep}</span><span class="ln">${esc(figLine(C.fmtLine(fen, l.pv, 8)))}</span></div>`).join('') || '<p class="sm mut">No engine lines yet. Tap Analyze (or analyze the whole game in the Games list).</p>';
+  $('#legend').innerHTML = S.arrows ? '<span style="color:#3fb950">■</span> best <span style="color:#3d9be9">■</span> 2nd <span style="color:#f0b429">■</span> 3rd <span style="color:#ef5b5b">■</span> the move you actually played (if it was an error)' : 'Arrows are off (➚ button).';
+  $('#exban').innerHTML = S.explore ? `<div class="ex">Side line: ${esc(figLine(S.exSans.join(' ')))} <button class="btn sm" data-act="back">Back to game</button></div>` : '';
+  // tabs
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  $('#tabc').innerHTML = S.tab === 'notation' ? notationHtml(g, d) : S.tab === 'explain' ? explainHtml(g, d) : S.tab === 'graph' ? graphHtml(g, d) : factsHtml(fen);
+  const nl = $('#nl'); if (nl) { const cur = nl.querySelector('.cur'); if (cur) nl.scrollTop = cur.offsetTop - nl.clientHeight / 2; }
 }
 
 /* ================= board interaction ================= */
-function stopLive() { if (S.live && S.live.running) ENG.stop(); }
-function setPly(p) { stopLive(); const d = C.derive(S.cur); S.explore = null; S.exSans = []; S.ply = Math.max(0, Math.min(d.moves.length, p)); S.sel = null; updateBoard(); }
+function stopLive() { S.liveTok++; if (S.live && S.live.running) ENG.stop(); S.live = null; }
+function maybeAuto() { if (S.auto && !S.job && S.cur && (S.explore || !storedA())) liveAnalyze(); }
+function setPly(p) { stopLive(); const d = C.derive(S.cur); S.explore = null; S.exSans = []; S.ply = Math.max(0, Math.min(d.moves.length, p)); S.sel = null; updateBoard(); maybeAuto(); }
 function onSquare(sq) {
   const fen = curFen(), pl = placement(fen), turn = fen.split(' ')[1]; const own = ch => ch && ((ch === ch.toUpperCase() ? 'w' : 'b') === turn);
   if (S.sel) {
     if (S.sel === sq) S.sel = null;
     else if (!tryMove(S.sel, sq)) S.sel = own(pl[sq]) ? sq : null; else S.sel = null;
   } else if (own(pl[sq])) S.sel = sq;
-  updateBoard();
+  updateBoard(); maybeAuto();
 }
 function tryMove(from, to) {
   const d = C.derive(S.cur); const base = S.explore || new Chess(curFen()); let m;
@@ -371,12 +417,12 @@ function mistakeNav(dir) {
 }
 async function liveAnalyze() {
   if (S.job) return toast('Stop the batch analysis first.');
-  const fen = curFen(); S.live = { fen, lines: [], running: true }; updateBoard();
+  const fen = curFen(), tok = ++S.liveTok; const L = { fen, lines: [], running: true }; S.live = L; updateBoard();
   try {
-    const lines = await ENG.run(fen, { depth: 18, multipv: 3, onInfo: ls => { S.live.lines = ls; const now = Date.now(); if (now - lastLive > 300) { lastLive = now; updateBoard(); } } });
-    S.live.lines = lines;
+    const lines = await ENG.run(fen, { depth: 16, multipv: 3, cancel: () => tok !== S.liveTok, onInfo: ls => { if (tok !== S.liveTok) return; L.lines = ls; const now = Date.now(); if (now - lastLive > 300) { lastLive = now; updateBoard(); } } });
+    if (tok === S.liveTok && lines.length) L.lines = lines;
   } catch (e) { toast('Engine error: ' + e.message); }
-  S.live.running = false; updateBoard();
+  if (tok === S.liveTok) { L.running = false; updateBoard(); }
 }
 
 /* ================= batch analysis ================= */
@@ -474,14 +520,15 @@ const ACT = {
   'an-one'() { analyzeGames([S.cur]); },
   stopjob() { if (S.job) { S.job.stop = true; ENG.stop(); } },
   del(d) { if (confirm('Delete this game from your library?')) DB.del(d.id).then(() => { S.games = S.games.filter(g => g.id !== d.id); delete S.gmap[d.id]; if (S.cur && S.cur.id === d.id) S.cur = null; S.ver++; render(); }); },
-  first() { setPly(0); }, prev() { if (S.explore) { stopLive(); S.explore.undo(); S.exSans.pop(); S.exLast = null; if (!S.exSans.length) S.explore = null; S.sel = null; updateBoard(); } else setPly(S.ply - 1); }, next() { if (!S.explore) setPly(S.ply + 1); }, last() { setPly(1e9); },
+  first() { setPly(0); }, prev() { if (S.explore) { stopLive(); S.explore.undo(); S.exSans.pop(); S.exLast = null; if (!S.exSans.length) S.explore = null; S.sel = null; updateBoard(); maybeAuto(); } else setPly(S.ply - 1); }, next() { if (!S.explore) setPly(S.ply + 1); }, last() { setPly(1e9); },
   flip() { S.flip = !S.flip; updateBoard(); },
   mprev() { mistakeNav(-1); }, mnext() { mistakeNav(1); },
-  ply(d) { setPly(+d.p); }, back() { stopLive(); S.explore = null; S.exSans = []; S.sel = null; updateBoard(); },
-  live: liveAnalyze, lstop() { ENG.stop(); }, ai: aiExplain,
+  ply(d) { setPly(+d.p); }, back() { stopLive(); S.explore = null; S.exSans = []; S.sel = null; updateBoard(); maybeAuto(); },
+  eng() { if (S.live && S.live.running) { S.auto = false; ENG.stop(); } else { S.auto = true; liveAnalyze(); } },
+  arrows() { S.arrows = !S.arrows; updateBoard(); }, tab(d) { S.tab = d.t; updateBoard(); }, better() { setPly(S.ply - 1); }, ai: aiExplain,
   setcolor(d) { S.cur.myColor = d.c; DB.put(S.cur); S.ver++; updateBoard(); toast('Saved'); },
   save() {
-    set.names = $('#s-names').value.trim(); set.depth = +$('#s-depth').value; set.hash = +$('#s-hash').value; set.workerUrl = $('#s-url').value.trim(); set.token = $('#s-token').value; saveSet();
+    set.names = $('#s-names').value.trim(); set.depth = +$('#s-depth').value; set.hash = +$('#s-hash').value; set.arrowN = +$('#s-arrows').value; set.workerUrl = $('#s-url').value.trim(); set.token = $('#s-token').value; saveSet();
     const names = set.names.toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
     for (const g of S.games) if (!g.myColor) { const w = (g.headers.White || '').toLowerCase(), b = (g.headers.Black || '').toLowerCase(); if (names.includes(w)) g.myColor = 'w'; else if (names.includes(b)) g.myColor = 'b'; if (g.myColor) DB.put(g); }
     S.ver++; toast('Settings saved');
