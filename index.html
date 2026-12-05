@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Chess Coach</title>
+<style>
+:root{--bg:#0e1116;--card:#171c24;--card2:#202836;--txt:#e8ecf1;--mut:#8a94a3;--acc:#4cc38a;--warn:#f5b942;--bad:#ef5b5b;--bs:min(100vw,480px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+a{color:var(--acc);text-decoration:none}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg);border-bottom:1px solid #222a35}
+header h1{font-size:17px;margin:0;flex:1}
+header a{font-size:20px;color:var(--txt)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad)}.dot.on{background:var(--acc)}
+main{max-width:520px;margin:0 auto;padding:10px 10px 130px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:0 0 10px}
+.card h3{margin:0 0 6px;font-size:15px}
+.card p{margin:6px 0}
+.sm{font-size:13px}.mut{color:var(--mut)}.bad{color:var(--bad)}.hide{display:none!important}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}.between{justify-content:space-between}.grow{flex:1;min-width:0}
+.btn,button{font:inherit;color:var(--txt);background:var(--card2);border:1px solid #2c3647;border-radius:10px;padding:9px 12px;cursor:pointer;display:inline-block}
+.btn.pri{background:var(--acc);color:#07140d;border-color:var(--acc);font-weight:600}
+.btn.sm{padding:5px 9px;font-size:13px}.btn.wide{width:100%;margin-bottom:10px}.btn.danger{color:var(--bad);margin-top:8px}
+button:disabled{opacity:.5}
+input[type=text],input[type=url],input[type=password],textarea,select{width:100%;font:inherit;color:var(--txt);background:#10151c;border:1px solid #2c3647;border-radius:10px;padding:9px;margin:4px 0}
+select{width:auto}label{display:block;margin:8px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.stat{background:var(--card);border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:22px}.stat span{color:var(--mut);font-size:12px}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#252d3a;color:var(--mut)}.chip.ok{background:#1b3a2d;color:var(--acc)}.chip.warn{background:#3a3016;color:var(--warn)}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;color:#111}
+.c-best,.c-good{background:var(--acc)}.c-inaccuracy{background:var(--warn)}.c-mistake{background:#f08a3c}.c-blunder{background:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:4px 3px;text-align:left;border-bottom:1px solid #222a35}th{color:var(--mut);font-weight:500}
+details>summary{cursor:pointer;padding:4px 0}ul{margin:4px 0 8px 18px;padding:0}
+/* board */
+.board{width:var(--bs);height:var(--bs);margin:0 auto 6px;display:grid;grid-template-columns:repeat(8,1fr);border-radius:6px;overflow:hidden;user-select:none;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:calc(var(--bs)/8*.8);line-height:1}
+.sq.lt{background:#cdd6e0}.sq.dk{background:#6b84a0}
+.sq.lm{box-shadow:inset 0 0 0 100px rgba(245,185,66,.38)}
+.sq.bm{box-shadow:inset 0 0 0 3px var(--acc)}
+.sq.sel{box-shadow:inset 0 0 0 100px rgba(76,195,138,.5)}
+.sq.tg::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(14,17,22,.4)}
+.p{font-style:normal;z-index:1}
+.p.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}
+.p.b{color:#15181d;text-shadow:0 0 2px #fff,0 0 1px #fff}
+.rk,.fl{position:absolute;font-size:10px;text-decoration:none;color:rgba(0,0,0,.55);font-family:system-ui}.rk{top:1px;left:2px}.fl{bottom:0;right:2px}
+.evrow{display:flex;align-items:center;gap:8px;margin:0 0 6px}.evbar{flex:1;height:10px;border-radius:5px;background:#15181d;overflow:hidden;border:1px solid #2c3647}
+#evfill{height:100%;background:#e8ecf1;width:50%;transition:width .2s}#evtxt{min-width:52px;text-align:right;font-weight:600;font-size:13px}
+.ctrl{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}.ctrl.two{grid-template-columns:1fr 1fr}.ctrl button{padding:10px 0;font-size:16px}.ctrl.two button{font-size:13px}
+#graph{width:100%;height:60px;border-radius:8px;margin-bottom:8px;display:block}
+.moves{max-height:150px;overflow-y:auto;position:relative;padding:8px;line-height:2}
+.mn{color:var(--mut);font-size:12px;margin:0 2px 0 6px}
+.mv{background:none;border:0;padding:2px 5px;border-radius:6px;font-size:14px;color:var(--mut)}.mv.mine{color:var(--txt);font-weight:600}.mv.cur{background:#2c3647;color:#fff}
+.d{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:3px}
+.ai{background:#13271f;border-radius:8px;padding:8px;margin-top:8px}
+.spark{width:100%;height:60px;background:#10151c;border-radius:8px}
+.bar{height:5px;background:#10151c;border-radius:3px;margin:4px 0}.bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+#job{position:fixed;left:0;right:0;bottom:56px;z-index:6;display:flex;gap:10px;align-items:center;padding:8px 12px;background:#1b2330;border-top:1px solid #2c3647}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:7;display:flex;background:#10151c;border-top:1px solid #222a35;padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:8px 0 6px;color:var(--mut);font-size:11px}nav a b{display:block;font-size:19px;font-weight:400}nav a.on{color:var(--acc)}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#2c3647;padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90%}#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header><h1>♞ Chess Coach</h1><span id="net" class="dot" title="online"></span><a href="#import" aria-label="Import">＋</a><a href="#settings" aria-label="Settings">⚙</a></header>
+<main id="view"></main>
+<div id="job" class="hide"></div>
+<nav>
+<a href="#home" data-v="home"><b>⌂</b>Home</a>
+<a href="#library" data-v="library"><b>☰</b>Games</a>
+<a href="#board" data-v="board"><b>♟</b>Board</a>
+<a href="#report" data-v="report"><b>◔</b>Report</a>
+<a href="#lessons" data-v="lessons"><b>✎</b>Lessons</a>
+</nav>
+<div id="toast"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
