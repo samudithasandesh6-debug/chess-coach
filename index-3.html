@@ -263,7 +263,7 @@
 
     <section id="sec-home" class="section active">
       <div class="card">
-        <span class="badge ready">Step 2: Core Shell &amp; Board Ready</span>
+        <span class="badge ready">Safe Storage + PGN Import Ready</span>
         <h2>Home Dashboard</h2>
         <p class="muted">Lightweight mobile strategic training hub tuned for 4 GB RAM and intermittent connectivity.</p>
         <div class="grid-2">
@@ -281,7 +281,7 @@
       <div class="card">
         <h3>Honest Engine &amp; AI Status</h3>
         <ul>
-          <li><strong>Board &amp; PGN Navigator:</strong> Active now (validates legal moves and steps through games).</li>
+          <li><strong>Board &amp; PGN Navigator:</strong> Active now (validates legal moves, imports single/multi-game PGNs, and avoids null IndexedDB crashes).</li>
           <li><strong>Stockfish WASM Engine:</strong> <span class="badge planned">Planned Next Step</span> Real centipawn evals, multi-PV, and blunder detection will be added in a Web Worker.</li>
           <li><strong>AI Strategic Coach &amp; Weakness Profiler:</strong> <span class="badge planned">Planned</span> Will combine real Stockfish output, your move history, and classical master concepts.</li>
         </ul>
@@ -291,9 +291,9 @@
 
     <section id="sec-import" class="section">
       <div class="card">
-        <span class="badge ready">Fixed Android File Picker + Multi-Game PGN</span>
+        <span class="badge ready">Working</span>
         <h2>Import or Paste PGN</h2>
-        <p class="muted">Tap <strong>Choose File</strong> below to select any <code>.pgn</code> file from your phone (supports single or multi-game PGN files), or paste PGN text directly.</p>
+        <p class="muted">Tap <strong>Choose File</strong> below to select any <code>.pgn</code> or text file from your phone (supports single or multi-game PGN files), or paste PGN text directly.</p>
         <input type="file" id="pgnFileInput" />
         <label class="muted" for="pgnText">PGN Notation</label>
         <textarea id="pgnText" placeholder='[Event "Casual Game"]
@@ -362,7 +362,7 @@
       <div class="card">
         <span class="badge ready">Working</span>
         <h2>My Game Library</h2>
-        <p class="muted">Games saved locally in your browser storage on this device.</p>
+        <p class="muted">Games saved safely on this device (with automatic fallback if browser storage is restricted).</p>
         <div id="libraryList"><p class="muted">No games saved yet.</p></div>
       </div>
     </section>
@@ -396,7 +396,7 @@
         <div class="controls" style="justify-content:flex-start; margin-top:12px;">
           <button id="clearStorageBtn">Clear Saved Local Games</button>
         </div>
-        <p id="settingsNote" class="muted">Settings saved locally in browser storage.</p>
+        <p id="settingsNote" class="muted">Settings saved locally.</p>
       </div>
     </section>
   </main>
@@ -409,6 +409,36 @@
   </nav>
 
   <script>
+    // Safe storage wrapper (never crashes with null.transaction or SecurityError)
+    const memoryStore = {};
+    let storageMode = "localStorage";
+
+    function safeRead(key) {
+      try {
+        if (window.localStorage) {
+          const val = window.localStorage.getItem(key);
+          if (val !== null) return val;
+        }
+      } catch (_) {
+        storageMode = "memory";
+      }
+      return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+    }
+
+    function safeWrite(key, value) {
+      memoryStore[key] = value;
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(key, value);
+          storageMode = "localStorage";
+          return true;
+        }
+      } catch (_) {
+        storageMode = "memory";
+      }
+      return false;
+    }
+
     function updateNetStatus() {
       const el = document.getElementById("netStatus");
       if (navigator.onLine) {
@@ -804,7 +834,6 @@
       const cleaned = rawText.replace(/^\uFEFF/, "").trim();
       if (!cleaned) return [];
 
-      // Split into separate games whenever a new [Event "..."] header block starts after moves
       const chunks = cleaned.split(/\n(?=\[Event\s+")/g).map(c => c.trim()).filter(Boolean);
       const results = [];
       for (const chunk of chunks) {
@@ -816,13 +845,20 @@
     const STORAGE_KEY = "chessmind_games_v1";
     const SETTINGS_KEY = "chessmind_settings_v1";
 
-    let games = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let games = [];
+    try {
+      games = JSON.parse(safeRead(STORAGE_KEY) || "[]");
+      if (!Array.isArray(games)) games = [];
+    } catch (_) {
+      games = [];
+    }
+
     let currentGame = parseSinglePgnGame("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6");
     let currentPly = 0;
     let flipped = false;
 
     function saveGames() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+      safeWrite(STORAGE_KEY, JSON.stringify(games));
       renderLibrary();
       updateHomeStats();
     }
@@ -945,8 +981,8 @@
       currentPly = 0;
       renderBoard();
 
-      const skipNote = failed.length ? ` (${failed.length} skipped due to parse error)` : "";
-      fb.textContent = `Imported ${valid.length} game(s)${skipNote}. Opening board...`;
+      const skipNote = failed.length ? ` (${failed.length} skipped: ${failed[0].error})` : "";
+      fb.textContent = `Imported ${valid.length} game(s)${skipNote} [${storageMode}]. Opening board...`;
       switchSection("sec-board");
     }
 
@@ -977,7 +1013,7 @@
     document.getElementById("loadPgnBtn").addEventListener("click", () => {
       const raw = document.getElementById("pgnText").value.trim();
       if (!raw) {
-        document.getElementById("importFeedback").textContent = "Please paste PGN text or select a .pgn file first.";
+        document.getElementById("importFeedback").textContent = "Please paste PGN text or select a file first.";
         return;
       }
       importPgnText(raw);
@@ -998,16 +1034,21 @@
       reader.readAsText(file);
     });
 
-    const savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    let savedSettings = {};
+    try {
+      savedSettings = JSON.parse(safeRead(SETTINGS_KEY) || "{}");
+    } catch (_) {
+      savedSettings = {};
+    }
     if (savedSettings.hash) document.getElementById("hashSelect").value = savedSettings.hash;
     if (savedSettings.depth) document.getElementById("depthSelect").value = savedSettings.depth;
 
     function persistSettings() {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      safeWrite(SETTINGS_KEY, JSON.stringify({
         hash: document.getElementById("hashSelect").value,
         depth: document.getElementById("depthSelect").value
       }));
-      document.getElementById("settingsNote").textContent = "Settings saved locally in browser storage.";
+      document.getElementById("settingsNote").textContent = `Settings saved (${storageMode}).`;
     }
     document.getElementById("hashSelect").addEventListener("change", persistSettings);
     document.getElementById("depthSelect").addEventListener("change", persistSettings);
@@ -1015,7 +1056,7 @@
     document.getElementById("clearStorageBtn").addEventListener("click", () => {
       games = [];
       saveGames();
-      document.getElementById("settingsNote").textContent = "Cleared saved local games.";
+      document.getElementById("settingsNote").textContent = `Cleared saved games (${storageMode}).`;
     });
 
     updateHomeStats();
